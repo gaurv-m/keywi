@@ -35,9 +35,9 @@ const (
 type tickMsg time.Time
 
 func (m Model) tick() tea.Cmd {
-	interval := 33 * time.Millisecond
-	if m.screen != play {
-		interval = 100 * time.Millisecond
+	interval := 100 * time.Millisecond
+	if m.screen == play && m.Store.Preferences.Animations {
+		interval = time.Second / 60
 	}
 	return tea.Tick(interval, func(t time.Time) tea.Msg { return tickMsg(t) })
 }

@@ -24,6 +24,9 @@ func TestNativeAndNoColor(t *testing.T) {
 }
 
 func TestThemePalettes(t *testing.T) {
+	dark := lipgloss.HasDarkBackground()
+	lipgloss.SetHasDarkBackground(true)
+	t.Cleanup(func() { lipgloss.SetHasDarkBackground(dark) })
 	// Palette definitions remain inspectable even when output is not a TTY.
 	t.Setenv("TERM", "xterm-256color")
 	old, wasSet := os.LookupEnv("NO_COLOR")

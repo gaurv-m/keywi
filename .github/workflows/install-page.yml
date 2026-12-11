@@ -1,0 +1,35 @@
+name: Install Link
+on:
+  push:
+    branches: [main]
+    paths: [install.sh, .github/workflows/install-page.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: install-page
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare installer
+        run: |
+          mkdir -p /tmp/keywi-install-page
+          cp install.sh /tmp/keywi-install-page/install.sh
+          touch /tmp/keywi-install-page/.nojekyll
+          printf '%s\n' '<!doctype html><title>KeyWi</title><meta http-equiv="refresh" content="0;url=https://github.com/gaurv-m/keywi"><a href="https://github.com/gaurv-m/keywi">KeyWi on GitHub</a>' > /tmp/keywi-install-page/index.html
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: /tmp/keywi-install-page
+      - name: Publish installer
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

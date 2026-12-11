@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/gaurv-m/keywi/internal/theme"
 	"github.com/gaurv-m/keywi/internal/typing"
 
@@ -58,7 +59,10 @@ func Wrap(text []rune, width int) []Line {
 	for start := 0; start < len(text); {
 		end, cells, lastSpace := start, 0, -1
 		for end < len(text) {
-			rw := Width(string(text[end]))
+			rw := 1
+			if text[end] < ' ' || text[end] > '~' {
+				rw = Width(string(text[end]))
+			}
 			if cells+rw > width && end > start {
 				break
 			}
@@ -96,71 +100,99 @@ const CursorPulseDuration = 180 * time.Millisecond
 
 // TypingFrame pulses a blocked cursor in place.
 func TypingFrame(t *typing.Tracker, width int, cursor string, p theme.Palette, now time.Time, animate bool) string {
+	width = max(1, width)
 	lines := Wrap(t.Target, width)
 	pos := len(t.Input)
+	locked := t.CorrectionRequired()
+	endCursor := locked && t.Complete()
+	if endCursor {
+		last := lines[len(lines)-1]
+		if Width(string(t.Target[last.Start:last.End])) >= width {
+			lines = append(lines, Line{pos, pos})
+		}
+	}
 	active := 0
 	for i, l := range lines {
 		if pos >= l.Start {
 			active = i
 		}
 	}
-	locked := t.CorrectionRequired()
 	cursorPos := pos
 	dimPulse := false
 	if locked && len(t.Target) > 0 {
-		cursorPos = min(cursorPos, len(t.Target)-1)
 		age := now.Sub(t.BlockedAt)
 		if animate && !t.BlockedAt.IsZero() && age >= 0 && age < CursorPulseDuration {
 			dimPulse = age >= 45*time.Millisecond && age < 105*time.Millisecond
 		}
 	}
+	cursorStyle := p.Primary
+	if locked {
+		cursorStyle = p.Error
+		if dimPulse {
+			cursorStyle = cursorStyle.Foreground(p.Muted.GetForeground()).Faint(true)
+		}
+	}
+	switch cursor {
+	case "underline":
+		cursorStyle = cursorStyle.Underline(true)
+	case "line":
+		cursorStyle = cursorStyle.Bold(true)
+	default:
+		cursorStyle = cursorStyle.Reverse(true)
+	}
+	styles := [4]lipgloss.Style{p.Muted, p.Correct, p.Error, cursorStyle}
+	var prefixes, suffixes [4]string
+	var prepared [4]bool
 	first := max(0, active-1)
 	first = min(first, max(0, len(lines)-3))
 	end := min(len(lines), first+3)
 	out := make([]string, 0, 3)
-	for _, l := range lines[first:end] {
+	for row, l := range lines[first:end] {
 		var s strings.Builder
-		for i := l.Start; i < l.End; i++ {
-			r := t.Target[i]
+		lastStyle := -1
+		limit := l.End
+		if endCursor && first+row == len(lines)-1 {
+			limit++
+		}
+		for i := l.Start; i < limit; i++ {
+			r := ' '
+			if i < len(t.Target) {
+				r = t.Target[i]
+			}
 			display := string(r)
-			st := p.Muted
+			kind := 0
 			if i < pos {
 				if t.Input[i] == r {
-					st = p.Correct
+					kind = 1
 				} else {
-					st = p.Error
+					kind = 2
 					if r == ' ' {
 						display = "·"
 					}
 				}
 			}
 			if i == cursorPos {
-				st = p.Primary
-				if locked {
-					st = p.Error
-					if dimPulse {
-						st = st.Foreground(p.Muted.GetForeground()).Faint(true)
-					}
-				}
-				switch cursor {
-				case "underline":
-					st = st.Underline(true)
-				case "line":
+				kind = 3
+				if cursor == "line" {
 					display += "\u20d2"
-					st = st.Bold(true)
-				default:
-					st = st.Reverse(true)
 				}
 			}
-			if i == cursorPos {
-				// Preserve cursor styling on spaces.
-				prefix, suffix, _ := strings.Cut(st.Render("x"), "x")
-				s.WriteString(prefix)
-				s.WriteString(display)
-				s.WriteString(suffix)
-			} else {
-				s.WriteString(st.Render(display))
+			if kind != lastStyle {
+				if lastStyle >= 0 {
+					s.WriteString(suffixes[lastStyle])
+				}
+				// Render each style once, keeping spaces inside the styled run.
+				if !prepared[kind] {
+					prefixes[kind], suffixes[kind], _ = strings.Cut(styles[kind].Render("x"), "x")
+					prepared[kind] = true
+				}
+				s.WriteString(prefixes[kind])
+				lastStyle = kind
 			}
+			s.WriteString(display)
+		}
+		if lastStyle >= 0 {
+			s.WriteString(suffixes[lastStyle])
 		}
 		out = append(out, s.String())
 	}

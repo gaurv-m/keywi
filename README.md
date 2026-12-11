@@ -5,7 +5,7 @@
 macOS / Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gaurv-m/keywi/main/install.sh | sh
+curl -fsSL https://gaurv-m.github.io/keywi/install.sh | sh
 ```
 
 Open a new terminal, then run:
@@ -14,13 +14,17 @@ Open a new terminal, then run:
 keywi
 ```
 
+Use the same install command to update.
+
 ## Uninstall
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gaurv-m/keywi/main/install.sh | sh -s -- uninstall
+rm "$HOME/.local/bin/keywi"
 ```
 
 Your settings and scores stay saved.
+
+[Update Log](UPDATES.md)
 
 ![KeyWi](assets/images/logo.png)
 

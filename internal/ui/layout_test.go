@@ -147,7 +147,42 @@ func TestBlockedCursorPulsesWithoutMoving(t *testing.T) {
 	atEnd.Type('x', now)
 	atEnd.Type('y', now)
 	view := TypingFrame(&atEnd, 10, "block", p, now.Add(time.Second), true)
-	if !strings.Contains(view, p.Error.Reverse(true).Render("b")) {
+	prefix, suffix, _ := strings.Cut(p.Error.Reverse(true).Render("x"), "x")
+	if !strings.Contains(view, prefix+" "+suffix) || strings.Contains(view, p.Error.Reverse(true).Render("b")) {
 		t.Fatal("mistake at target end hid the correction cursor")
+	}
+}
+
+func TestEarlierMistakeDoesNotMarkCorrectFinalLetter(t *testing.T) {
+	logoColors(t)
+	p := theme.New("kiwi")
+	now := time.Now()
+	for _, target := range []string{"abcd", "abcdefghijkl"} {
+		tracker := typing.New(target)
+		tracker.Type('x', now)
+		for _, r := range tracker.Target[1:] {
+			tracker.Type(r, now)
+		}
+		for _, width := range []int{4, 5, 20} {
+			for _, cursor := range []string{"block", "underline", "line"} {
+				view := TypingFrame(&tracker, width, cursor, p, now, true)
+				last := string(tracker.Target[len(tracker.Target)-1:])
+				correctPrefix, correctSuffix, _ := strings.Cut(p.Correct.Render("x"), "x")
+				if !strings.Contains(view, last+correctSuffix) || correctPrefix == "" {
+					t.Fatal("correct final letter lost its correct style", target, width, cursor)
+				}
+				rows := strings.Split(Plain(view), "\n")
+				if len(rows) != 3 || Width(view) > width {
+					t.Fatal("end cursor changed typing bounds", target, width, cursor)
+				}
+				tail := " "
+				if cursor == "line" {
+					tail += "\u20d2"
+				}
+				if !strings.HasSuffix(strings.TrimRight(Plain(view), "\n"), tail) {
+					t.Fatal("correction cursor did not follow the text", target, width, cursor)
+				}
+			}
+		}
 	}
 }

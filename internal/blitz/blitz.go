@@ -90,6 +90,10 @@ func (g *Game) Type(r rune, now time.Time) {
 	if g.Done || !typing.Valid(r) {
 		return
 	}
+	// A separator after a completed sentence belongs to neither target.
+	if r == ' ' && len(g.Tracker.Input) == 0 {
+		return
+	}
 	if g.Tracker.Blocked() {
 		g.Tracker.Type(r, now)
 		return

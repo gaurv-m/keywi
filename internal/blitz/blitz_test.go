@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gaurv-m/keywi/assets"
 	"github.com/gaurv-m/keywi/internal/typing"
 )
 
@@ -158,5 +159,59 @@ func TestBlockedBlitzKeysEarnNothingAndClockKeepsRunning(t *testing.T) {
 	g.Advance(now.Add(31 * time.Second))
 	if !g.Done || g.Tracker.Metrics(now).Duration != 30 {
 		t.Fatal("blocked input paused the Blitz clock")
+	}
+}
+
+func TestEverySentenceCompletesAndCanBeCorrected(t *testing.T) {
+	now := time.Now()
+	for _, pool := range assets.Sentences() {
+		for _, sentence := range pool {
+			target := sentenceTarget(sentence)
+			for _, typo := range []bool{false, true} {
+				g := short()
+				g.Tracker = typing.New(target)
+				g.Rewarded = make([]bool, len(g.Tracker.Target))
+				for i, r := range g.Tracker.Target {
+					if typo && i == 0 {
+						r = '~'
+					}
+					g.Type(r, now)
+				}
+				if typo {
+					if g.Sentences != 0 || !g.Tracker.Complete() || !g.Tracker.CorrectionRequired() {
+						t.Fatal("earlier typo was not retained", sentence)
+					}
+					for len(g.Tracker.Input) > 0 {
+						g.Backspace(now)
+					}
+					for _, r := range target {
+						g.Type(r, now)
+					}
+				}
+				if g.Sentences != 1 || g.LastCompletion.Text != target || len(g.Tracker.Input) != 0 {
+					t.Fatal("visible target failed to complete", sentence, typo)
+				}
+			}
+		}
+	}
+}
+
+func TestSentenceSeparatorDoesNotShiftNextTarget(t *testing.T) {
+	g := short()
+	now := time.Now()
+	g.Type(' ', now)
+	if !g.Tracker.Started.IsZero() || g.Tracker.Attempts != 0 {
+		t.Fatal("leading separator started the clock")
+	}
+	g.Type('a', now)
+	g.Type('b', now)
+	deadline, attempts := g.Deadline, g.Tracker.Attempts
+	g.Type(' ', now)
+	if len(g.Tracker.Input) != 0 || g.Tracker.Attempts != attempts || !g.Deadline.Equal(deadline) {
+		t.Fatal("sentence separator became an error in the next target")
+	}
+	g.Type(g.Tracker.Target[0], now)
+	if len(g.Tracker.Input) != 1 || g.Tracker.Uncorrected() != 0 {
+		t.Fatal("next sentence did not accept immediate input")
 	}
 }

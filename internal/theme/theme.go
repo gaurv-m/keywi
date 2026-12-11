@@ -4,12 +4,20 @@ package theme
 import (
 	"os"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 )
 
 var names = [...]string{"kiwi", "contrast", "rainbow", "fall", "tide", "fire", "orchid"}
+
+type paletteKey struct {
+	name  string
+	light bool
+}
+
+var palettes sync.Map
 
 func Names() []string { return append([]string(nil), names[:]...) }
 func Normalize(name string) string {
@@ -72,6 +80,10 @@ func New(name string) Palette {
 		p := Palette{Primary: primary, Muted: lipgloss.NewStyle().Faint(true), Bonus: primary, Correct: lipgloss.NewStyle(), Error: primary, Secondary: lipgloss.NewStyle(), LogoI: primary, Plain: true}
 		return p
 	}
+	key := paletteKey{name, !lipgloss.HasDarkBackground()}
+	if cached, ok := palettes.Load(key); ok {
+		return cached.(Palette)
+	}
 	p := Palette{Primary: style("#B7D58C"), Muted: style("#788479"), Bonus: style("#E1C38A"), Correct: style("#E1E8DA"), Error: style("#E58F80"), Secondary: style("#83BDB1"), LogoI: style("#B68A62")}
 	p.LogoShades = titleShades["kiwi"]
 	switch name {
@@ -130,5 +142,9 @@ func New(name string) Palette {
 		p.Secondary = style("#9FADDF")
 		p.LogoShades = titleShades["orchid"]
 	}
+	if key.light {
+		p = lightPalette(p)
+	}
+	palettes.Store(key, p)
 	return p
 }

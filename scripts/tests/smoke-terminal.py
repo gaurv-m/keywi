@@ -14,9 +14,13 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="keywi-smoke-") as home:
         for trial in range(2):
-            terminal = TerminalSession(args.binary, home, columns=80, rows=24)
+            terminal = TerminalSession(args.binary, home, columns=80, rows=24,
+                                       background="ffff/ffff/ffff" if trial else "0000/0000/0000")
             try:
                 terminal.wait_for("Casual")
+                assert b"38;2;" in terminal.raw, "terminal colors were not enabled"
+                dark_primary = b"38;2;183;213;140m"
+                assert (dark_primary in terminal.raw) == (trial == 0), "background palette did not adapt"
                 mark = len(terminal.raw)
                 terminal.send(b"/")
                 assert b"Help" not in terminal.raw[mark:], "slash opened Help"
@@ -35,7 +39,7 @@ def main():
                 terminal.send(b"a")
             finally:
                 terminal.close()
-        print("Native PTY smoke check passed: startup, Kiwi, ? help, / inactive, play, relaunch, terminal restored")
+        print("Native PTY smoke check passed: dark/light palettes, Kiwi, ? help, / inactive, play, relaunch, terminal restored")
 
 
 if __name__ == "__main__":

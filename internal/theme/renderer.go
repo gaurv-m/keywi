@@ -12,5 +12,8 @@ func ConfigureRenderer() {
 	_, noColor := os.LookupEnv("NO_COLOR")
 	if noColor || os.Getenv("TERM") == "dumb" {
 		lipgloss.SetColorProfile(termenv.ANSI)
+		return
 	}
+	// Detect once before the game starts reading keys.
+	lipgloss.HasDarkBackground()
 }

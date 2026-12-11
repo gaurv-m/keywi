@@ -14,7 +14,8 @@ import time
 
 
 class TerminalSession:
-    def __init__(self, binary, home, columns=100, rows=30, on_output=None):
+    def __init__(self, binary, home, columns=100, rows=30, on_output=None,
+                 background="0000/0000/0000"):
         self.master, self.slave = pty.openpty()
         self.slave_path = os.ttyname(self.slave)
         self.original = termios.tcgetattr(self.slave)
@@ -22,12 +23,16 @@ class TerminalSession:
         self.raw = bytearray()
         self.answered = set()
         self.on_output = on_output
+        self.background_reply = f"\x1b]11;rgb:{background}\x1b\\".encode()
         env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(Path(home) / "config"),
                    XDG_DATA_HOME=str(Path(home) / "data"), TERM="xterm-256color", COLORTERM="truecolor")
         env.pop("NO_COLOR", None)
+        env.pop("CI", None)
+        env.pop("COLORFGBG", None)
         self.process = subprocess.Popen([str(Path(binary).resolve())], stdin=self.slave,
                                         stdout=self.slave, stderr=self.slave, env=env,
-                                        start_new_session=True)
+                                        start_new_session=True,
+                                        preexec_fn=lambda: fcntl.ioctl(self.slave, termios.TIOCSCTTY, 0))
 
     def pump(self, seconds=0.15):
         end = time.monotonic() + seconds
@@ -46,7 +51,7 @@ class TerminalSession:
             if self.on_output:
                 self.on_output(chunk)
             probe = bytes(self.raw[start:])
-            for query, reply in ((b"\x1b]11;?", b"\x1b]11;rgb:0000/0000/0000\x1b\\"),
+            for query, reply in ((b"\x1b]11;?", self.background_reply),
                                  (b"\x1b[6n", b"\x1b[1;1R")):
                 offset = probe.find(query)
                 while offset >= 0:
