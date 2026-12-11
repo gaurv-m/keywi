@@ -5,7 +5,7 @@
 macOS / Linux:
 
 ```sh
-curl -fsSL https://gaurv-m.github.io/keywi/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/gaurv-m/keywi/main/install.sh | sh
 ```
 
 Open a new terminal, then run:
