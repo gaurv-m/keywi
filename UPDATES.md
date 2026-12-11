@@ -1,6 +1,6 @@
 # Updates
 
-## v0.1.2 (Unreleased)
+## v0.1.2
 
 - Smoother typing and animations.
 - Better visibility on light terminal backgrounds.
